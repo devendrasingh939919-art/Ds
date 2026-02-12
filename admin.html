@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>H4HEX ADMIN | DS TEEM</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { background: #0f0f1a; color: #00ffaa; font-family: 'Segoe UI', sans-serif; text-align: center; padding: 20px; }
+        .box { border: 2px solid #00ffaa; padding: 25px; border-radius: 15px; width: 380px; margin: auto; background: #1a1a2e; box-shadow: 0 0 25px #00ffaa33; }
+        
+        .coin-card {
+            background: linear-gradient(45deg, #00ffaa, #009966);
+            color: #1a1a2e; padding: 15px; border-radius: 12px; margin-bottom: 20px;
+            font-size: 18px; font-weight: bold; box-shadow: 0 5px 15px rgba(0, 255, 170, 0.3);
+        }
+
+        button { background: #00ffaa; color: #1a1a2e; border: none; padding: 14px; font-weight: bold; cursor: pointer; border-radius: 8px; width: 100%; margin: 8px 0; transition: 0.2s; font-size: 16px; }
+        button:active { transform: scale(0.98); }
+        
+        input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #00ffaa; background: #000; color: #fff; text-align: center; outline: none; }
+        
+        #log { margin-top: 15px; color: #fff; font-size: 14px; background: rgba(0,0,0,0.5); padding: 12px; border-radius: 8px; border-left: 4px solid #00ffaa; min-height: 40px; }
+        
+        .reset-btn { background: #ff4444; color: white; border-bottom: 4px solid #990000; }
+        .copy-btn { background: #ffffff; color: #000; width: 60%; display: none; margin: 5px auto; font-size: 14px; }
+        
+        /* Telegram Button Styling */
+        .tg-btn {
+            background: #24A1DE; color: white; margin-top: 20px; text-decoration: none; 
+            display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: 8px; font-weight: bold;
+        }
+        .tg-btn:hover { background: #1e88bd; }
+    </style>
+</head>
+<body>
+
+    <div class="box">
+        <h2 style="margin:0; letter-spacing: 2px;">H4HEX MANAGER</h2>
+        <div style="color:#888; font-size:12px; margin-bottom:20px;">POWERED BY DS TEEM</div>
+        
+        <div class="coin-card">
+            🪙 BALANCE: <span id="balance">--</span> COINS
+        </div>
+        
+        <button id="genBtn" onclick="genSingleKey()">✨ GENERATE 1 VIP KEY</button>
+        <button id="copyBtn" class="copy-btn" onclick="copyToClipboard()">📋 COPY KEY</button>
+        
+        <hr style="border: 0.5px solid #333; margin: 20px 0;">
+        
+        <input type="text" id="target" placeholder="Paste Key for Status/Reset">
+        <div style="display: flex; gap: 10px;">
+            <button onclick="checkKeyStatus()" style="background: #fbff00; color: #000;">🔍 CHECK</button>
+            <button class="reset-btn" onclick="resetKey()">🔄 RESET</button>
+        </div>
+        
+        <div id="log">Status: Connecting...</div>
+
+        <a href="https://t.me/+uWEyY3afDallYjU1" target="_blank" class="tg-btn">
+            ✈️ JOIN DS TEEM TELEGRAM
+        </a>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getDatabase, ref, set, update, get, onValue } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMOOZRbmI1x8IPv-t6HVlZTVW92kpaLxI",
+            databaseURL: "https://h4hex-9256f-default-rtdb.firebaseio.com",
+            projectId: "h4hex-9256f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const balanceRef = ref(db, 'Admin/Balance');
+        let lastGeneratedKey = "";
+
+        onValue(balanceRef, (snapshot) => {
+            if (snapshot.exists()) {
+                document.getElementById('balance').innerText = snapshot.val();
+                document.getElementById('log').innerText = "DS TEEM System Online";
+            }
+        });
+
+        window.genSingleKey = async function() {
+            const btn = document.getElementById('genBtn');
+            const log = document.getElementById('log');
+            const snap = await get(balanceRef);
+            let currentBalance = snap.val() || 0;
+
+            if (currentBalance < 1) return alert("No Coins Left!");
+
+            btn.disabled = true;
+            try {
+                let k = "H4X-" + Math.floor(100000 + Math.random() * 900000);
+                lastGeneratedKey = k;
+                await set(ref(db, 'Keys/' + k), { device: "none", expiry: 0 });
+                await set(balanceRef, currentBalance - 1);
+                
+                log.innerHTML = "<b>KEY:</b> <span style='color:#00ffaa'>" + k + "</span>";
+                document.getElementById('copyBtn').style.display = "block";
+            } catch (e) { log.innerText = "Error!"; }
+            btn.disabled = false;
+        }
+
+        window.copyToClipboard = function() {
+            navigator.clipboard.writeText(lastGeneratedKey);
+            alert("Key Copied!");
+        }
+
+        window.checkKeyStatus = async function() {
+            let k = document.getElementById('target').value;
+            if(!k) return;
+            const log = document.getElementById('log');
+            const snap = await get(ref(db, 'Keys/' + k));
+            if(snap.exists()){
+                let d = snap.val();
+                log.innerHTML = `Status: ${d.device == "none" ? "Available ✅" : "Used ❌"}<br>Device: ${d.device}`;
+            } else {
+                log.innerText = "Invalid Key!";
+            }
+        }
+
+        window.resetKey = async function() {
+            let k = document.getElementById('target').value;
+            if(!k) return;
+            await update(ref(db, 'Keys/' + k), { device: "none" });
+            alert("Device Reset Successful!");
+            checkKeyStatus();
+        }
+    </script>
+</body>
+</html>
